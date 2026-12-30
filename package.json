@@ -11,7 +11,8 @@
     "@capacitor/android": "8.6.3",
     "@capacitor/core": "8.6.3",
     "@capacitor/filesystem": "8.1.5",
-    "@capacitor/preferences": "8.0.1"
+    "@capacitor/preferences": "8.0.1",
+    "stockfish": "19.0.2"
   },
   "devDependencies": {
     "@capacitor/cli": "8.6.3"

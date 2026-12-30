@@ -1,0 +1,33 @@
+import { LESSONS } from '../lessons.js';
+import { byId, h } from './dom.js';
+import { navigate } from './tabs.js';
+
+let onPractice = null;
+
+export function initLearn({ onPractice: practice } = {}) {
+  onPractice = practice;
+  const body = byId('learn-body');
+  body.innerHTML = '';
+
+  for (const lesson of LESSONS) {
+    const card = h('section.lesson-card.card', {},
+      h('div.lesson-top', {},
+        h('span.lesson-level', {}, lesson.level),
+        h('b', {}, lesson.title)),
+      h('p.lesson-description', {}, lesson.description),
+      h('ol.lesson-steps', {}),
+      h('div.lesson-actions', {},
+        h('button.btn.primary', { type: 'button', onclick: () => {
+          navigate('play');
+          onPractice?.(lesson.fen, lesson.color);
+        } }, 'Играть этот вариант')));
+
+    const ol = card.querySelector('.lesson-steps');
+    lesson.steps.forEach((step) => {
+      ol.append(h('li', {},
+        h('b', {}, step.move),
+        h('span', {}, step.text)));
+    });
+    body.append(card);
+  }
+}

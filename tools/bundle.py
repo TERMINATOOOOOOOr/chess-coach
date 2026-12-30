@@ -8,9 +8,9 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ORDER = [
-    'vendor/chess.js', 'js/coach.js', 'js/engine.js', 'js/bots.js', 'js/board.js',
+    'vendor/chess.js', 'js/coach.js', 'js/engine.js', 'js/bots.js', 'js/board.js', 'js/lessons.js',
     'js/store.js', 'js/chesscom.js', 'js/prefs.js', 'js/ui/dom.js', 'js/updater.js', 'js/review.js', 'js/reviewer.js',
-    'js/ui/tabs.js', 'js/app.js', 'js/ui/games.js', 'js/ui/review.js', 'js/ui/progress.js', 'js/ui/settings.js',
+    'js/ui/tabs.js', 'js/app.js', 'js/ui/games.js', 'js/ui/review.js', 'js/ui/learn.js', 'js/ui/progress.js', 'js/ui/settings.js',
     'js/main.js',
 ]
 
@@ -64,14 +64,15 @@ def main():
         raise SystemExit(f'модули не в ORDER: {missing}')
 
     js = ''.join(module(rel, only={'Chess'} if rel.startswith('vendor') else None) for rel in ORDER)
-    sf = read('vendor/stockfish.js')
+    sf = read('vendor/stockfish-asm.js')
     for bad in ('</script', '<!--'):
         assert bad not in js and bad not in sf, bad
     tag = '<script type="module" src="js/main.js"></script>'
     assert tag in html
     html = html.replace(
         tag,
-        f'<script id="stockfish-src" type="text/plain">{sf}</script>\n  <script type="module">\n{js}</script>',
+        f'<script id="stockfish-src" type="text/plain">{sf}</script>\n'
+        f'  <script type="module">\n{js}</script>',
     )
     out = ROOT / 'dist' / 'shoh.html'
     out.parent.mkdir(exist_ok=True)

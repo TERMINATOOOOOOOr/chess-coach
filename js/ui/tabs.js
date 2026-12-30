@@ -2,7 +2,7 @@
 // Хеш даёт рабочую кнопку «Назад» на Android и в браузере.
 import { byId } from './dom.js';
 
-const SCREENS = ['play', 'games', 'review', 'progress', 'settings'];
+const SCREENS = ['play', 'games', 'review', 'learn', 'progress', 'settings'];
 const TAB_OF = { review: 'games' };
 let current = null;
 let hooks = {};

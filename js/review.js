@@ -6,7 +6,7 @@ import {
   classifyByDrop, moveAccuracy,
 } from './coach.js';
 
-export const REVIEW_VERSION = 1;
+export const REVIEW_VERSION = 2;
 export const REVIEW_MODES = {
   fast: { depth: 10, movetime: 900 },
   accurate: { depth: 12, movetime: 2000 },
@@ -183,7 +183,7 @@ export function buildReview({ startFen, plies, analyses, mode = 'accurate' }) {
   };
   const keyMoments = out
     .map((r, i) => ({ i, r }))
-    .filter(({ r }) => r.cls === 'mistake' || r.cls === 'blunder' || r.cls === 'sac')
+    .filter(({ r }) => ['mistake', 'blunder', 'brilliant', 'great', 'sac', 'miss'].includes(r.cls))
     .map(({ i }) => i);
   return {
     version: REVIEW_VERSION,

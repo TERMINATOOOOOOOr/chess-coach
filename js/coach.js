@@ -30,11 +30,15 @@ export function plural(n, one, few, many) {
 const mateIn = (n) => `мат в ${n} ${plural(n, 'ход', 'хода', 'ходов')}`;
 
 export const CLASSES = {
+  brilliant: { label: 'Бриллиантный ход', sym: '!!' },
+  great: { label: 'Великий ход', sym: '‼' },
   sac: { label: 'Сильная жертва', sym: '!!' },
+  book: { label: 'Теория дебюта', sym: '📖' },
   best: { label: 'Лучший ход', sym: '✦' },
   excellent: { label: 'Отличный ход', sym: '!' },
   good: { label: 'Хороший ход', sym: '✓' },
   forced: { label: 'Единственный ход', sym: '□' },
+  miss: { label: 'Упущена возможность', sym: '⨯' },
   inaccuracy: { label: 'Неточность', sym: '?!' },
   mistake: { label: 'Ошибка', sym: '?' },
   blunder: { label: 'Зевок', sym: '??' },
@@ -76,10 +80,10 @@ export function formatEval(score) {
 
 export function classifyByDrop(drop) {
   if (drop <= 0.5) return 'best';
-  if (drop < 2) return 'excellent';
-  if (drop < 5) return 'good';
-  if (drop < 10) return 'inaccuracy';
-  if (drop < 20) return 'mistake';
+  if (drop < 1.5) return 'excellent';
+  if (drop < 4) return 'good';
+  if (drop < 8) return 'inaccuracy';
+  if (drop < 18) return 'mistake';
   return 'blunder';
 }
 
@@ -365,7 +369,16 @@ export function evaluateMove({ fenBefore, uci, before, after }) {
   if (legalCount === 1) cls = 'forced';
   else if (uci === best.move || c.isCheckmate()) cls = 'best';
   else cls = classifyByDrop(drop);
-  if ((cls === 'best' || (cls === 'excellent' && drop < 1)) && winAfter >= 45 && isSacrifice(fenBefore, uci)) cls = 'sac';
+  if ((cls === 'best' || (cls === 'excellent' && drop < 1)) && winAfter >= 45 && isSacrifice(fenBefore, uci)) cls = 'brilliant';
+  else if (cls === 'best' && before.lines.length > 1) {
+    const second = before.lines[1];
+    const secondScore = toWhite(second, color);
+    const secondDrop = Math.max(0, winPct(bestScore, color) - winPct(secondScore, color));
+    if (secondDrop >= 5 && before.lines.length === 2) cls = 'great';
+  }
+  if (cls !== 'brilliant' && cls !== 'great' && best.mate != null && best.mate > 0 && uci !== best.move && c.isCheckmate() === false) {
+    cls = 'miss';
+  }
 
   return {
     cls,
@@ -389,9 +402,13 @@ export function explainMove({ fenBefore, uci, result, after }) {
 
   if (f.mate) return `${f.ru} — мат! Отличная работа.`;
   if (cls === 'forced') return `${f.ru} — единственный ход в этой позиции.`;
-  if (cls === 'sac') {
+  if (cls === 'brilliant' || cls === 'sac') {
+    if (cls === 'brilliant') return `${f.ru}!! Бриллиантный ход: жертва ведёт к заметному преимуществу и неочевидна сопернику.`;
     return `${f.ru}!! Сильная жертва: ${pieceName(f.promotion || f.piece, 'nom')} отдаётся, но позиция от этого только лучше.`;
   }
+  if (cls === 'great') return `${f.ru}‼ Великий ход: это один из самых трудных сильных ходов в позиции.`;
+  if (cls === 'book') return `${f.ru} — теоретический дебютный ход: он не теряет преимущество.`;
+  if (cls === 'miss') return `${f.ru} — упущена возможность. В этой позиции сильнее было ${bestRu}: ${bestWhy}.`;
   if (cls === 'best') {
     const own = result.line || { move: uci, pv: [uci], cp: 0, mate: null };
     const why = moveReasons(fenBefore, own).reasons.join(', ');

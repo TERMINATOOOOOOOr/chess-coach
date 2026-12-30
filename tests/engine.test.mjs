@@ -2,29 +2,32 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Worker } from 'node:worker_threads';
+import { createRequire } from 'node:module';
 import { Chess } from '../vendor/chess.js';
 import { Engine } from '../js/engine.js';
 import { evaluateMove, explainMove, describeThreat, nullMoveFen, hint } from '../js/coach.js';
 import { pickBotMove, BOTS } from '../js/bots.js';
 import { analyzeGame } from '../js/review.js';
 
-const src = fs.readFileSync(new URL('../vendor/stockfish.js', import.meta.url), 'utf8');
-const prefix =
-  "const {parentPort}=require('worker_threads');globalThis.postMessage=(m)=>parentPort.postMessage(m);" +
-  'parentPort.on("message",(d)=>globalThis.onmessage({data:d}));\n';
-
 const workers = [];
 test.after(() => Promise.all(workers.map((w) => w.terminate())));
 
 function nodeWorker() {
-  const w = new Worker(prefix + src, { eval: true });
+  const require = createRequire(import.meta.url);
+  const initEngine = require('stockfish');
+  let listener;
+  const engine = initEngine('lite-single', (line) => listener?.({ data: line }));
+  const w = {
+    postMessage: (m) => engine.processCommand(m),
+    set onmessage(fn) {
+      listener = fn;
+    },
+    terminate: async () => engine.processCommand('quit'),
+  };
   workers.push(w);
   return {
-    postMessage: (m) => w.postMessage(m),
-    set onmessage(fn) {
-      w.on('message', (d) => fn({ data: d }));
-    },
+    postMessage: w.postMessage,
+    set onmessage(fn) { w.onmessage = fn; },
   };
 }
 
@@ -102,7 +105,7 @@ test('разбор настоящей партии с chess.com на Stockfish',
   assert.equal(nf6.cls, 'blunder');
   assert.equal(nf6.type, 'allowed_mate');
   assert.match(nf6.comment, /мат/);
-  assert.equal(review.plies[6].cls, 'best');
+  assert.equal(review.plies[6].cls, 'excellent');
   assert.ok(review.sides.w.accuracy > review.sides.b.accuracy);
   assert.deepEqual(review.keyMoments, [5]);
 });

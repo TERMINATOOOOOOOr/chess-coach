@@ -656,7 +656,7 @@ function showResult() {
   $('acc-ring').style.setProperty('--p', acc || 0);
   const ul = $('result-counts');
   ul.innerHTML = '';
-  for (const k of ['sac', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder']) {
+  for (const k of ['brilliant', 'great', 'book', 'best', 'excellent', 'good', 'forced', 'miss', 'inaccuracy', 'mistake', 'blunder']) {
     const li = document.createElement('li');
     li.className = `c-${k}`;
     li.innerHTML = `<span class="sym"></span><span></span><b></b>`;

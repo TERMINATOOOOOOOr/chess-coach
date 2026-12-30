@@ -132,7 +132,7 @@ function drawGraph() {
   svg.append(svgEl('line', { x1: 0, x2: GW, y1: GH / 2, y2: GH / 2, class: 'g-mid' }));
   svg.append(svgEl('polyline', { points: pts.join(' '), class: 'g-line' }));
   st.game.review.plies.forEach((r, i) => {
-    if (!['mistake', 'blunder', 'sac'].includes(r.cls)) return;
+    if (!['mistake', 'blunder', 'brilliant', 'great', 'sac', 'miss'].includes(r.cls)) return;
     svg.append(svgEl('circle', { cx: x(i + 1), cy: yy(series[i + 1]), r: r.cls === 'blunder' ? 5 : 4, class: `g-dot c-${r.cls}` }));
   });
   const cursor = svgEl('line', { y1: 0, y2: GH, class: 'g-cursor', id: 'g-cursor' });

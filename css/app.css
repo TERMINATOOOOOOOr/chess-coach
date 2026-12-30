@@ -20,6 +20,10 @@
   --frame: #2b2019;
 
   --c-sac: #c49cff;
+  --c-brilliant: #a98cff;
+  --c-great: #d4a7ff;
+  --c-book: #8bd7dd;
+  --c-miss: #f39ac7;
   --c-best: #46d39a;
   --c-excellent: #6cc4f0;
   --c-good: #a9b9a6;
@@ -313,7 +317,9 @@ button, input { font: inherit; color: inherit; }
 .moves-foot { display: flex; justify-content: flex-end; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
 
 /* цвета классов */
-.c-sac { --c: var(--c-sac); } .c-best { --c: var(--c-best); } .c-excellent { --c: var(--c-excellent); }
+.c-sac { --c: var(--c-sac); } .c-brilliant { --c: var(--c-brilliant); } .c-great { --c: var(--c-great); }
+.c-book { --c: var(--c-book); } .c-miss { --c: var(--c-miss); }
+.c-best { --c: var(--c-best); } .c-excellent { --c: var(--c-excellent); }
 .c-good { --c: var(--c-good); } .c-forced { --c: var(--c-forced); } .c-inaccuracy { --c: var(--c-inaccuracy); }
 .c-mistake { --c: var(--c-mistake); } .c-blunder { --c: var(--c-blunder); } .c-hint { --c: var(--c-hint); }
 .badge, .bubble-tag .sym { background: var(--c); }
@@ -401,6 +407,18 @@ body:not([data-screen="play"]) .play-only { visibility: hidden; }
 .sync-status.error { color: #ffb1aa; }
 #btn-sync.spinning svg { animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+.learn-body { display: flex; flex-direction: column; gap: 12px; }
+.lesson-card { padding: 16px; }
+.lesson-top { display: flex; align-items: center; gap: 10px; }
+.lesson-top b { font: 700 18px var(--serif); }
+.lesson-level { padding: 3px 8px; border-radius: 999px; background: rgba(244,168,54,.12); color: var(--amber); font-size: 12px; }
+.lesson-description { margin: 8px 0 12px; color: var(--muted); }
+.lesson-steps { margin: 0; padding: 0 0 0 22px; display: grid; gap: 8px; }
+.lesson-steps li { padding-left: 4px; }
+.lesson-steps li b { display: block; color: var(--text); font: 700 14px var(--mono); }
+.lesson-steps li span { color: var(--muted); font-size: 13.5px; }
+.lesson-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
 
 input[type="text"], textarea {
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2);

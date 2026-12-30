@@ -6,6 +6,7 @@ import { initTabs, navigate, currentScreen } from './ui/tabs.js';
 import { initGames, renderGames, syncGames, importShared } from './ui/games.js';
 import { initReviewUi, openReview } from './ui/review.js';
 import { renderProgress } from './ui/progress.js';
+import { initLearn } from './ui/learn.js';
 import { initSettings } from './ui/settings.js';
 import { updaterBoot, confirmBoot, checkForUpdate, updatesSupported } from './updater.js';
 import { byId, toast } from './ui/dom.js';
@@ -45,6 +46,9 @@ async function main() {
       renderGames();
       syncGames();
     },
+  });
+  initLearn({
+    onPractice: (fen, color) => playFromPosition(fen, color),
   });
 
   // APK присылает текст из интента сюда (см. MainActivity.java)

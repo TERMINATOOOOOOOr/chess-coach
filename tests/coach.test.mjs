@@ -37,10 +37,10 @@ test('шанс на победу и форматирование оценки', 
 
 test('пороги классификации', () => {
   assert.equal(classifyByDrop(0.2), 'best');
-  assert.equal(classifyByDrop(1.5), 'excellent');
-  assert.equal(classifyByDrop(4), 'good');
-  assert.equal(classifyByDrop(7), 'inaccuracy');
-  assert.equal(classifyByDrop(15), 'mistake');
+  assert.equal(classifyByDrop(1), 'excellent');
+  assert.equal(classifyByDrop(3), 'good');
+  assert.equal(classifyByDrop(6), 'inaccuracy');
+  assert.equal(classifyByDrop(10), 'mistake');
   assert.equal(classifyByDrop(40), 'blunder');
 });
 
@@ -99,7 +99,7 @@ test('лучший ход и единственный ход', () => {
   assert.equal(r.cls, 'best');
   // ферзь на d7 под боем короля — это жертва, если движок считает ход лучшим
   const before2 = { lines: [{ move: 'd2d7', pv: ['d2d7'], cp: 900, mate: null, multipv: 1 }] };
-  assert.equal(evaluateMove({ fenBefore: fen, uci: 'd2d7', before: before2, after: null }).cls, 'sac');
+  assert.equal(evaluateMove({ fenBefore: fen, uci: 'd2d7', before: before2, after: null }).cls, 'brilliant');
   // у чёрного короля единственный ход Крa7
   const fen2 = 'k7/8/2K5/1Q6/8/8/8/8 b - - 0 1';
   const r2 = evaluateMove({
