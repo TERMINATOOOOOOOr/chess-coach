@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { LESSONS, lessonById } from '../js/lessons.js';
+import { LESSONS, TACTICS, lessonById } from '../js/lessons.js';
 import { CLASSES } from '../js/coach.js';
+import { Chess } from '../vendor/chess.js';
 
 test('каталог уроков содержит дебюты и основы', () => {
   assert.ok(LESSONS.length >= 5);
@@ -29,4 +30,20 @@ test('линии уроков и ходы пользователя соглас�
     assert.ok(lesson.steps.length >= lesson.playerMoves.length);
     for (const uci of lesson.playerMoves) assert.ok(lesson.line.includes(uci));
   }
+});
+
+test('тактический зал содержит сложные проверяемые линии', () => {
+  assert.ok(TACTICS.length >= 6);
+  for (const tactic of TACTICS) {
+    const chess = new Chess(tactic.fen);
+    assert.equal(chess.get(tactic.playerMoves[0].slice(0, 2)) !== null, true, tactic.id);
+    for (const uci of tactic.line) {
+      assert.doesNotThrow(() => chess.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci[4],
+      }), `${tactic.id}: ${uci}`);
+    }
+  }
+  assert.equal(lessonById('tactic-knight-fork').title, 'Вилка конём');
 });

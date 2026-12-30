@@ -447,6 +447,9 @@ body:not([data-screen="play"]) .play-only { visibility: hidden; }
 .lesson-steps li b { display: block; color: var(--text); font: 700 14px var(--mono); }
 .lesson-steps li span { color: var(--muted); font-size: 13.5px; }
 .lesson-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+.tactics-head p { margin: 6px 0 0; color: var(--muted); }
+.tactic-card { border-color: rgba(244,168,54,.22); }
+.tactic-level { background: rgba(255,90,78,.12); color: #ffb1aa; }
 
 input[type="text"], textarea {
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2);
@@ -4178,7 +4181,7 @@ function span(cls, text) {
 
 return { Board };
 })();
-const { LESSONS, lessonById } = (() => {
+const { LESSONS, TACTICS, lessonById } = (() => {
 // ── js/lessons.js ──
 const LESSONS = [
   {
@@ -4258,9 +4261,102 @@ const LESSONS = [
   },
 ];
 
-const lessonById = (id) => LESSONS.find((lesson) => lesson.id === id) || LESSONS[0];
+const TACTICS = [
+  {
+    id: 'tactic-mate-one',
+    level: 'Средняя',
+    title: 'Мат в один ход',
+    description: 'Ищи форсированный шах и не пропускай мат рядом с королём.',
+    fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 2 3',
+    color: 'w',
+    line: ['h5f7'],
+    playerMoves: ['h5f7'],
+    steps: [
+      { move: 'Фxf7#', text: 'Король соперника открыт: проверь шахи в направлении на f7.' },
+      { move: 'Проверь защиты', text: 'Есть ли между ферзём и королём закрывающая фигура?' },
+      { move: 'Убери варианты', text: 'У чёрных нет законной защиты от следующего шаха — это мат.' },
+    ],
+  },
+  {
+    id: 'tactic-knight-fork',
+    level: 'Средняя',
+    title: 'Вилка конём',
+    description: 'Один ход коня одновременно атакует короля и сильную фигуру.',
+    fen: 'r3k3/8/8/1N6/8/8/8/4K3 w - - 0 1',
+    color: 'w',
+    line: ['b5c7'],
+    playerMoves: ['b5c7'],
+    steps: [
+      { move: 'Кc7+', text: 'Сначала найди поле коня, откуда видны сразу две важные цели.' },
+      { move: 'Шах', text: 'При шахе соперник вынужден реагировать на короля.' },
+      { move: 'Забери ладью', text: 'Конь атакует и короля, и ладью a8 после шаха.' },
+    ],
+  },
+  {
+    id: 'tactic-back-rank',
+    level: 'Сложная',
+    title: 'Мат на последней горизонтали',
+    description: 'Когда король заперт собственными пешками, ладья может дать мат.',
+    fen: '6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1',
+    color: 'w',
+    line: ['d1d8'],
+    playerMoves: ['d1d8'],
+    steps: [
+      { move: 'Лd8', text: 'Посмотри на первую и последнюю горизонталь короля соперника.' },
+      { move: 'Ограничение', text: 'Ладья входит по открытой линии в тыл позиции.' },
+      { move: 'Мат', text: 'Собственные пешки отрезают escape-поля короля.' },
+    ],
+  },
+  {
+    id: 'tactic-pin',
+    level: 'Сложная',
+    title: 'Связка и перегрузка',
+    description: 'Используй фигуру, которая не может уйти, не открыв важную цель.',
+    fen: '4r1k1/5ppp/8/8/8/8/5PPP/4R1K1 w - - 0 1',
+    color: 'w',
+    line: ['e1e8'],
+    playerMoves: ['e1e8'],
+    steps: [
+      { move: 'Лxe8+', text: 'Ищи обмен, который ломает защиту связанной вертикали.' },
+      { move: 'Шах королю', text: 'Соперник вынужден экономно считать ответ.' },
+      { move: 'Материал', text: 'Если ладья не защищена, выиграй качество или получите матовую сетку.' },
+    ],
+  },
+  {
+    id: 'tactic-rook-win',
+    level: 'Очень сложная',
+    title: 'Эндшпиль: активная ладья',
+    description: 'Не выкупай сразу пешку — сначала ограничь короля и создавай связку.',
+    fen: '8/1p3k2/8/3R4/8/8/5P2/6K1 w - - 0 1',
+    color: 'w',
+    line: ['d5d7'],
+    playerMoves: ['d5d7'],
+    steps: [
+      { move: 'Лd7', text: 'Активная ладья должна ограничивать короля и атаковать пешку сзади.' },
+      { move: 'Король в сетке', text: 'Не дай чёрному королю отойти к пешке.' },
+      { move: 'Выигрыш пешки', text: 'После ограничений ладья забирает слабость с темпом.' },
+    ],
+  },
+  {
+    id: 'tactic-queen-sac',
+    level: 'Эксперт',
+    title: 'Жертва и матовая сеть',
+    description: 'Отдай максимальную фигуру ради точного форсированного мата.',
+    fen: 'r1b2rk1/pp1n1ppp/2p2n2/4p3/2B1P3/2N2N2/PPP2PPP/R1BQ1RK1 w - - 0 1',
+    color: 'w',
+    line: ['c4f7'],
+    playerMoves: ['c4f7'],
+    steps: [
+      { move: 'Сxf7+', text: 'Жертва слона начинается с шаха на слабое поле f7.' },
+      { move: 'Разруби оборону', text: 'Посмотри на короля g8 и все отнимаемые escape-поля.' },
+      { move: 'Форсируй мат', text: 'Не останавливай поиск после шаха: считай ответ до конца.' },
+    ],
+  },
+];
 
-return { LESSONS, lessonById };
+const lessonById = (id) => [...LESSONS, ...TACTICS].find((lesson) => lesson.id === id) || LESSONS[0];
+
+return { LESSONS, TACTICS, lessonById };
 })();
 const { db } = (() => {
 // ── js/store.js ──
@@ -6668,6 +6764,31 @@ function initLearn({ onPractice: practice } = {}) {
     const ol = card.querySelector('.lesson-steps');
     lesson.steps.forEach((step) => {
       ol.append(h('li', {},
+        h('b', {}, step.move),
+        h('span', {}, step.text)));
+    });
+    body.append(card);
+  }
+
+  body.append(h('section.tactics-head.card', {},
+    h('b.card-title', {}, 'Тактический зал'),
+    h('p', {}, 'Решай задачи от матовой атаки до сложного эндшпиля. За неправильный ход позиция не засчитывается.')));
+
+  for (const tactic of TACTICS) {
+    const card = h('section.lesson-card.card tactic-card', {},
+      h('div.lesson-top', {},
+        h('span.lesson-level tactic-level', {}, tactic.level),
+        h('b', {}, tactic.title)),
+      h('p.lesson-description', {}, tactic.description),
+      h('ol.lesson-steps', {}),
+      h('div.lesson-actions', {},
+        h('button.btn.primary', { type: 'button', onclick: () => {
+          navigate('play');
+          onPractice?.(tactic.fen, tactic.color, tactic.id);
+        } }, 'Решить задачу')));
+
+    tactic.steps.forEach((step) => {
+      card.querySelector('.lesson-steps').append(h('li', {},
         h('b', {}, step.move),
         h('span', {}, step.text)));
     });

@@ -1,4 +1,4 @@
-import { LESSONS } from '../lessons.js';
+import { LESSONS, TACTICS } from '../lessons.js';
 import { byId, h } from './dom.js';
 import { navigate } from './tabs.js';
 
@@ -25,6 +25,31 @@ export function initLearn({ onPractice: practice } = {}) {
     const ol = card.querySelector('.lesson-steps');
     lesson.steps.forEach((step) => {
       ol.append(h('li', {},
+        h('b', {}, step.move),
+        h('span', {}, step.text)));
+    });
+    body.append(card);
+  }
+
+  body.append(h('section.tactics-head.card', {},
+    h('b.card-title', {}, 'Тактический зал'),
+    h('p', {}, 'Решай задачи от матовой атаки до сложного эндшпиля. За неправильный ход позиция не засчитывается.')));
+
+  for (const tactic of TACTICS) {
+    const card = h('section.lesson-card.card tactic-card', {},
+      h('div.lesson-top', {},
+        h('span.lesson-level tactic-level', {}, tactic.level),
+        h('b', {}, tactic.title)),
+      h('p.lesson-description', {}, tactic.description),
+      h('ol.lesson-steps', {}),
+      h('div.lesson-actions', {},
+        h('button.btn.primary', { type: 'button', onclick: () => {
+          navigate('play');
+          onPractice?.(tactic.fen, tactic.color, tactic.id);
+        } }, 'Решить задачу')));
+
+    tactic.steps.forEach((step) => {
+      card.querySelector('.lesson-steps').append(h('li', {},
         h('b', {}, step.move),
         h('span', {}, step.text)));
     });

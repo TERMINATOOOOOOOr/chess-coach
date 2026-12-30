@@ -419,6 +419,9 @@ body:not([data-screen="play"]) .play-only { visibility: hidden; }
 .lesson-steps li b { display: block; color: var(--text); font: 700 14px var(--mono); }
 .lesson-steps li span { color: var(--muted); font-size: 13.5px; }
 .lesson-actions { display: flex; justify-content: flex-end; margin-top: 14px; }
+.tactics-head p { margin: 6px 0 0; color: var(--muted); }
+.tactic-card { border-color: rgba(244,168,54,.22); }
+.tactic-level { background: rgba(255,90,78,.12); color: #ffb1aa; }
 
 input[type="text"], textarea {
   width: 100%; min-height: 44px; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line-2);
