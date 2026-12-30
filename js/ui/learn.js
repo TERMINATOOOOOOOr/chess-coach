@@ -9,6 +9,10 @@ export function initLearn({ onPractice: practice } = {}) {
   const body = byId('learn-body');
   body.innerHTML = '';
 
+  body.append(h('section.tactics-head.card', {},
+    h('b.card-title', {}, `Дебютный репертуар · ${LESSONS.length} модулей`),
+    h('p', {}, 'Учись по конкретным линиям за белых и чёрных от первых ходов до стандартных планов.')));
+
   for (const lesson of LESSONS) {
     const card = h('section.lesson-card.card', {},
       h('div.lesson-top', {},
@@ -32,7 +36,7 @@ export function initLearn({ onPractice: practice } = {}) {
   }
 
   body.append(h('section.tactics-head.card', {},
-    h('b.card-title', {}, 'Тактический зал'),
+    h('b.card-title', {}, `Тактический зал · ${TACTICS.length} задач`),
     h('p', {}, 'Решай задачи от матовой атаки до сложного эндшпиля. За неправильный ход позиция не засчитывается.')));
 
   for (const tactic of TACTICS) {

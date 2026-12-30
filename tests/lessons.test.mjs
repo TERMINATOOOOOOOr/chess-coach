@@ -27,8 +27,16 @@ test('классификация содержит все основные мар
 test('линии уроков и ходы пользователя согласованы', () => {
   for (const lesson of LESSONS) {
     assert.ok(lesson.line.length >= lesson.playerMoves.length);
-    assert.ok(lesson.steps.length >= lesson.playerMoves.length);
+    assert.ok(lesson.steps.length >= 3);
     for (const uci of lesson.playerMoves) assert.ok(lesson.line.includes(uci));
+    const chess = new Chess(lesson.fen);
+    for (const uci of lesson.line) {
+      assert.doesNotThrow(() => chess.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci[4],
+      }), `${lesson.id}: ${uci}`);
+    }
   }
 });
 
