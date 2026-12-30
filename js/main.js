@@ -1,5 +1,5 @@
 // Точка входа: экраны, синхронизация с chess.com, «Поделиться», офлайн-режим.
-import { enterPlay, isPlaying, playFromPosition } from './app.js';
+import { enterPlay, isPlaying, playFromPosition, startLesson } from './app.js';
 import { loadPrefs, prefs } from './prefs.js';
 import { setBusyCheck, enqueueReview } from './reviewer.js';
 import { initTabs, navigate, currentScreen } from './ui/tabs.js';
@@ -48,7 +48,7 @@ async function main() {
     },
   });
   initLearn({
-    onPractice: (fen, color) => playFromPosition(fen, color),
+    onPractice: (fen, color, lessonId) => startLesson(fen, color, lessonId),
   });
 
   // APK присылает текст из интента сюда (см. MainActivity.java)

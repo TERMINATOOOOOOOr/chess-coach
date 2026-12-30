@@ -19,7 +19,7 @@ export function initLearn({ onPractice: practice } = {}) {
       h('div.lesson-actions', {},
         h('button.btn.primary', { type: 'button', onclick: () => {
           navigate('play');
-          onPractice?.(lesson.fen, lesson.color);
+          onPractice?.(lesson.fen, lesson.color, lesson.id);
         } }, 'Играть этот вариант')));
 
     const ol = card.querySelector('.lesson-steps');

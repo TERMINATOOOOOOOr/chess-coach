@@ -6,6 +6,8 @@ export const LESSONS = [
     description: 'Как занять центр пешками и не начать партии без плана.',
     fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
     color: 'w',
+    line: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'],
+    playerMoves: ['e2e4', 'g1f3', 'f1c4'],
     steps: [
       { move: '1. e4', text: 'Пешка e4 занимает центр и открывает дорогу слону и ферзю.' },
       { move: '2. Кf3', text: 'Развивай коня и контролируй центральное поле d4.' },
@@ -19,6 +21,8 @@ export const LESSONS = [
     description: 'Классический дебют за белых: развитие, центр и безопасность короля.',
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4',
     color: 'w',
+    line: ['e1g1', 'g8f6', 'd2d4', 'e5d4', 'c4b3'],
+    playerMoves: ['e1g1', 'd2d4', 'c4b3'],
     steps: [
       { move: '4. 0-0', text: 'Сначала спрячь короля и подключи ладью к игре.' },
       { move: 'd4', text: 'Пешка d4 атакует центр и открывает позиции для фигур.' },
@@ -32,6 +36,8 @@ export const LESSONS = [
     description: 'Как чёрным бороться за центр асимметричной пешечной структурой.',
     fen: 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 2',
     color: 'b',
+    line: ['g8f6', 'g1f3', 'd7d6', 'd2d4', 'b8c6'],
+    playerMoves: ['g8f6', 'd7d6', 'b8c6'],
     steps: [
       { move: '2… Кf6', text: 'Развивай коня и не позволяй белой пешке спокойно захватить центр.' },
       { move: 'd6', text: 'Пешка d6 поддерживает c5 и готовит развитие слона.' },
@@ -45,6 +51,8 @@ export const LESSONS = [
     description: 'Когда рокироваться, где поставить ладьи и почему король не должен быть в центре.',
     fen: 'r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1',
     color: 'w',
+    line: ['e1g1', 'e8g8', 'a1e1', 'f8e7', 'f1e2'],
+    playerMoves: ['e1g1', 'a1e1', 'f1e2'],
     steps: [
       { move: '0-0', text: 'Рокировка убирает короля из центра и вводит ладью в игру.' },
       { move: 'Лe1', text: 'Ладья может занять открытую вертикаль уже после развития.' },
@@ -58,6 +66,8 @@ export const LESSONS = [
     description: 'Перед ходом проверяй шахи, взятия, угрозы и защиту своих фигур.',
     fen: 'r1bqkbnr/pppp1ppp/2n5/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 2 3',
     color: 'w',
+    line: ['h5f7'],
+    playerMoves: ['h5f7'],
     steps: [
       { move: 'Фxf7#', text: 'Ищи самый форсированный ход: шахи, взятия, матовые угрозы.' },
       { move: 'Проверка шаха', text: 'Может ли соперник закрыться от шаха или взять фигуру шахующего ферзя?' },

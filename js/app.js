@@ -7,6 +7,7 @@ import {
   CLASSES, VALUE, ruSan, uciToMove, toWhite, winPct, formatEval, evaluateMove, explainMove,
   describeThreat, nullMoveFen, hint, shortReason, summarize, opposite,
 } from './coach.js';
+import { lessonById } from './lessons.js';
 
 // тренер в позиции игрока считает глубже любого бота, иначе «лучший ход» против сильных ботов проигрывает
 const COACH = { depth: 16, movetime: 2500 };
@@ -50,6 +51,9 @@ const state = {
   evalWhite: { cp: 0, mate: null },
   botThinking: false,
   coachBusy: 0,
+  lesson: null,
+  lessonIndex: 0,
+  lessonMoveIndex: 0,
   settings: {
     top: store.get('top', false),
     threat: store.get('threat', true),
@@ -96,7 +100,7 @@ function coachAnalyse(fen, multipv, opts, moves = null) {
 
 // ───────────────────────── ход партии ─────────────────────────
 
-async function startGame({ fen = null } = {}) {
+async function startGame({ fen = null, lesson = null } = {}) {
   const t = ++state.token;
   botEngine.newGame();
   coachEngine.newGame();
@@ -106,6 +110,9 @@ async function startGame({ fen = null } = {}) {
   state.game = fen ? new Chess(fen) : new Chess();
   state.startFen = state.game.fen();
   state.entries = [];
+  state.lesson = lesson;
+  state.lessonIndex = 0;
+  state.lessonMoveIndex = 0;
   state.over = null;
   state.started = true;
   state.hintsUsed = 0;
@@ -118,10 +125,14 @@ async function startGame({ fen = null } = {}) {
   setEval(state.evalWhite);
   syncBoard(false);
   renderAll();
-  say({
-    text: `Играем против бота «${state.bot.name}» (≈${state.bot.elo}). Ты ${state.player === 'w' ? 'белыми' : 'чёрными'}. ` +
-      'Если застрянешь, жми «Подсказка»: сначала дам идею, потом покажу фигуру и только потом сам ход.',
-  });
+  if (state.lesson) {
+    say({ cls: 'book', label: state.lesson.title, text: lessonPrompt() });
+  } else {
+    say({
+      text: `Играем против бота «${state.bot.name}» (≈${state.bot.elo}). Ты ${state.player === 'w' ? 'белыми' : 'чёрными'}. ` +
+        'Если застрянешь, жми «Подсказка»: сначала дам идею, потом покажу фигуру и только потом сам ход.',
+    });
+  }
   nextTurn();
 }
 
@@ -129,6 +140,13 @@ function nextTurn() {
   if (checkGameOver()) return;
   if (state.game.turn() === state.player) playerTurn();
   else botTurn();
+}
+
+function lessonPrompt() {
+  if (!state.lesson) return '';
+  if (state.lessonIndex >= state.lesson.steps.length) return 'Урок пройден! Повтори линию или выбери следующий дебют.';
+  const step = state.lesson.steps[state.lessonIndex];
+  return `Ход ${state.lessonIndex + 1}: сыграй ${step.move}. ${step.text}`;
 }
 
 function resetTurnUi() {
@@ -182,6 +200,16 @@ async function playerTurn() {
 async function onUserMove({ from, to, promotion }) {
   if (state.over || !state.started || state.game.turn() !== state.player) return;
   const fenBefore = state.game.fen();
+  const uciAttempt = from + to + (promotion || '');
+  if (state.lesson) {
+    const expected = state.lesson.playerMoves[state.lessonIndex];
+    if (expected !== uciAttempt) {
+      syncBoard();
+      say({ cls: 'inaccuracy', label: 'Попробуй ещё раз', text: `Это пока не тот ход. ${lessonPrompt()}` });
+      setRetry(false);
+      return;
+    }
+  }
   let mv;
   try {
     mv = state.game.move({ from, to, promotion });
@@ -190,6 +218,16 @@ async function onUserMove({ from, to, promotion }) {
     return;
   }
   const uci = mv.from + mv.to + (mv.promotion || '');
+  if (state.lesson) {
+    state.lessonMoveIndex++;
+    state.lessonIndex++;
+    setRetry(false);
+    if (state.lessonIndex >= state.lesson.steps.length) {
+      say({ cls: 'best', label: 'Урок пройден', text: 'Отлично: вся дебютная линия сыграна верно.' });
+    } else {
+      say({ cls: 'book', label: state.lesson.title, text: lessonPrompt() });
+    }
+  }
   const entry = {
     san: mv.san, uci, color: mv.color, fenBefore, fenAfter: state.game.fen(), result: null, comment: null,
     movesBefore: historyMoves(),
@@ -201,7 +239,7 @@ async function onUserMove({ from, to, promotion }) {
   syncBoard();
   renderAll();
   setRetry(false);
-  entry.done = evaluatePlayerMove(entry, state.token);
+  entry.done = state.lesson ? Promise.resolve() : evaluatePlayerMove(entry, state.token);
   nextTurn();
 }
 
@@ -229,6 +267,29 @@ async function evaluatePlayerMove(entry, t) {
 async function botTurn() {
   const t = state.token;
   const fen = state.game.fen();
+  if (state.lesson) {
+    const uci = state.lesson.line[state.lessonMoveIndex];
+    if (!uci) {
+      say({ cls: 'best', label: 'Урок пройден', text: 'Линия завершена. Отлично!' });
+      return;
+    }
+    state.botThinking = true;
+    renderStrips();
+    await sleep(350);
+    if (t !== state.token) return;
+    state.botThinking = false;
+    const mv = state.game.move(uciToMove(uci));
+    if (!mv) return;
+    state.lessonMoveIndex++;
+    state.entries.push({ san: mv.san, uci, color: mv.color, fenBefore: fen, fenAfter: state.game.fen(), result: null });
+    syncBoard();
+    renderAll();
+    if (state.game.turn() === state.player) {
+      say({ cls: 'book', label: state.lesson.title, text: lessonPrompt() });
+    }
+    nextTurn();
+    return;
+  }
   const legal = state.game.moves({ verbose: true });
   const bot = state.bot;
   state.botThinking = true;
@@ -301,10 +362,18 @@ function takeBack() {
   coachEngine.cancel();
   state.botThinking = false;
   state.over = null;
+  let undoneUser = false;
+  let undoneCount = 0;
   while (state.entries.length) {
     const e = state.entries.pop();
+    undoneCount++;
+    if (e.color === state.player) undoneUser = true;
     state.game.undo();
     if (e.color === state.player) break;
+  }
+  if (state.lesson) {
+    state.lessonMoveIndex = Math.max(0, state.lessonMoveIndex - undoneCount);
+    if (undoneUser) state.lessonIndex = Math.max(0, state.lessonIndex - 1);
   }
   $('result').open && $('result').close();
   resetTurnUi();
@@ -312,7 +381,9 @@ function takeBack() {
   setRetry(false);
   syncBoard();
   renderAll();
-  say({ text: 'Ход взят назад. Подумай ещё раз: что хочет соперник и какие фигуры у тебя без защиты?' });
+  say(state.lesson
+    ? { cls: 'book', label: state.lesson.title, text: lessonPrompt() }
+    : { text: 'Ход взят назад. Подумай ещё раз: что хочет соперник и какие фигуры у тебя без защиты?' });
   nextTurn();
 }
 
@@ -324,6 +395,17 @@ function requestHint() {
   state.hintsUsed++;
   renderHintPips();
   renderButtons();
+  if (state.lesson) {
+    const step = state.lesson.steps[state.lessonIndex];
+    if (!step) return;
+    const text = state.hintTier === 1
+      ? `Идея: ${step.text}`
+      : state.hintTier === 2
+        ? `Нужная фигура или пешка для хода: ${step.move}`
+        : `Сыграй этот ход: ${step.move}`;
+    say({ cls: 'hint', label: `Подсказка ${state.hintTier}/3`, text });
+    return;
+  }
   if (!state.analysis) {
     say({ cls: 'hint', label: `Подсказка ${state.hintTier}/3`, text: 'Секунду, смотрю позицию…' });
     return; // покажем, когда анализ будет готов
@@ -751,6 +833,15 @@ export function enterPlay() {
 export function playFromPosition(fen, color) {
   state.pendingFen = fen;
   openSetup({ color });
+}
+
+/** Запустить интерактивный урок дебюта с проверкой каждого хода пользователя. */
+export function startLesson(fen, color, lessonId) {
+  const lesson = lessonById(lessonId);
+  state.bot = botById('pawn');
+  state.colorChoice = color;
+  state.pendingFen = null;
+  startGame({ fen, lesson });
 }
 
 /** Идёт партия с ботом (на это время фоновый разбор встаёт на паузу). */

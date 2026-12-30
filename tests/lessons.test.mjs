@@ -22,3 +22,11 @@ test('классификация содержит все основные мар
   assert.equal(CLASSES.miss.label, 'Упущена возможность');
   assert.equal(CLASSES.blunder.label, 'Зевок');
 });
+
+test('линии уроков и ходы пользователя согласованы', () => {
+  for (const lesson of LESSONS) {
+    assert.ok(lesson.line.length >= lesson.playerMoves.length);
+    assert.ok(lesson.steps.length >= lesson.playerMoves.length);
+    for (const uci of lesson.playerMoves) assert.ok(lesson.line.includes(uci));
+  }
+});
