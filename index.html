@@ -105,9 +105,9 @@
         </div>
 
         <div class="toggles">
-          <label class="switch"><input type="checkbox" id="tg-top"><span class="track"></span><span>Показывать лучшие ходы</span></label>
-          <label class="switch"><input type="checkbox" id="tg-threat" checked><span class="track"></span><span>Предупреждать об угрозах</span></label>
-          <label class="switch"><input type="checkbox" id="tg-comment" checked><span class="track"></span><span>Разбирать каждый мой ход</span></label>
+          <label class="switch"><input type="checkbox" id="tg-top" disabled><span class="track"></span><span>Лучшие ходы — после партии</span></label>
+          <label class="switch"><input type="checkbox" id="tg-threat" disabled><span class="track"></span><span>Угрозы — после партии</span></label>
+          <label class="switch"><input type="checkbox" id="tg-comment" checked disabled><span class="track"></span><span>Полный разбор после партии</span></label>
         </div>
 
         <ol class="topmoves" id="topmoves" hidden></ol>
@@ -322,6 +322,7 @@
       <div class="result-actions">
         <button class="btn ghost" value="close" type="submit">Посмотреть доску</button>
         <button class="btn" value="other" type="submit">Другой соперник</button>
+        <button class="btn primary" value="review" type="submit" id="result-review" hidden>Разобрать партию</button>
         <button class="btn primary" value="rematch" type="submit">Реванш</button>
       </div>
     </form>

@@ -4,15 +4,14 @@ import { Engine, stockfishWorkerFactory } from './engine.js';
 import { Board } from './board.js';
 import { BOTS, botById, pickBotMove, thinkDelay } from './bots.js';
 import {
-  CLASSES, VALUE, ruSan, uciToMove, toWhite, winPct, formatEval, evaluateMove, explainMove,
-  describeThreat, nullMoveFen, hint, shortReason, summarize, opposite,
+  CLASSES, VALUE, ruSan, uciToMove, toWhite, winPct, formatEval, shortReason, summarize, opposite,
 } from './coach.js';
 import { lessonById } from './lessons.js';
+import { db } from './store.js';
+import { enqueueReview } from './reviewer.js';
+import { navigate } from './ui/tabs.js';
+import { toast } from './ui/dom.js';
 
-// тренер в позиции игрока считает глубже любого бота, иначе «лучший ход» против сильных ботов проигрывает
-const COACH = { depth: 16, movetime: 2500 };
-const AFTER = { depth: 12, movetime: 3000 };
-const THREAT = { depth: 9, movetime: 1500 };
 
 const $ = (id) => document.getElementById(id);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -60,12 +59,11 @@ const state = {
     comment: store.get('comment', true),
   },
   cache: new Map(),
+  botReviewId: null,
 };
 
 const makeWorker = stockfishWorkerFactory();
 const botEngine = new Engine(makeWorker);
-// тренеру нужна честная оценка без «презрения к ничьей»
-const coachEngine = new Engine(makeWorker, { Contempt: 0, 'Analysis Contempt': 'Off' });
 
 const board = new Board($('board'), {
   onMove: (m) => onUserMove(m),
@@ -78,32 +76,11 @@ const board = new Board($('board'), {
 /** uci первых n ходов партии — история для движка. */
 const historyMoves = (n = state.entries.length) => state.entries.slice(0, n).map((e) => e.uci);
 
-/**
- * Анализ для тренера. fen — текущая позиция; moves — история от state.startFen
- * (null для искусственных позиций вроде нулевого хода).
- */
-function coachAnalyse(fen, multipv, opts, moves = null) {
-  const key = moves ? `${state.startFen}|${moves.join(' ')}|${multipv}|${opts.depth}` : `${fen}|${multipv}|${opts.depth}`;
-  if (state.cache.has(key)) return state.cache.get(key);
-  state.coachBusy++;
-  renderCoachStatus();
-  const req = moves ? coachEngine.analyse(state.startFen, { ...opts, multipv, moves }) : coachEngine.analyse(fen, { ...opts, multipv });
-  const p = req.then((r) => {
-    state.coachBusy = Math.max(0, state.coachBusy - 1);
-    renderCoachStatus();
-    if (r.cancelled) state.cache.delete(key);
-    return { ...r, fen };
-  });
-  state.cache.set(key, p);
-  return p;
-}
-
 // ───────────────────────── ход партии ─────────────────────────
 
 async function startGame({ fen = null, lesson = null } = {}) {
   const t = ++state.token;
   botEngine.newGame();
-  coachEngine.newGame();
   state.cache.clear();
   const c = state.colorChoice;
   state.player = c === 'r' ? (Math.random() < 0.5 ? 'w' : 'b') : c;
@@ -111,6 +88,7 @@ async function startGame({ fen = null, lesson = null } = {}) {
   state.startFen = state.game.fen();
   state.entries = [];
   state.lesson = lesson;
+  state.botReviewId = null;
   state.lessonIndex = 0;
   state.lessonMoveIndex = 0;
   state.over = null;
@@ -169,31 +147,15 @@ async function playerTurn() {
   const alive = () => t === state.token && state.game.fen() === fen;
   board.setInteractive(state.player);
   renderStrips();
-  const a = await coachAnalyse(fen, 3, COACH, historyMoves());
-  if (!alive() || a.cancelled) return;
-  state.analysis = a;
-  if (a.lines[0]) {
-    const now = toWhite(a.lines[0], state.game.turn());
-    setEval(now);
-    // бот ошибся? сравниваем с оценкой после нашего прошлого хода
-    const mine = state.entries.filter((e) => e.color === state.player).at(-1);
-    const botMove = state.entries.at(-1);
-    if (mine && mine.result && botMove && botMove.color !== state.player) {
-      const gain = winPct(now, state.player) - winPct(mine.result.afterScore, state.player);
-      if (gain >= 15 && winPct(now, state.player) >= 60) {
-        setChance(`Соперник сыграл ${ruSan(botMove.san)} и ошибся. Здесь можно выиграть: поищи, как наказать.`);
-      }
-    }
-  }
-  renderTopMoves();
-  refreshArrows();
-  if (state.hintTier > 0) showHint(); // подсказку просили, пока тренер думал
-
-  if (!state.game.inCheck()) {
-    const th = await coachAnalyse(nullMoveFen(fen), 1, THREAT);
-    if (!alive() || th.cancelled) return;
-    state.threat = describeThreat(fen, th);
-    showThreat();
+  if (!state.lesson) {
+    board.setArrows([]);
+    board.clearMarks();
+    state.analysis = null;
+    state.threat = null;
+    setEval({ cp: 0, mate: null });
+    setChance(null);
+    setWarn(null);
+    renderTopMoves();
   }
 }
 
@@ -239,29 +201,8 @@ async function onUserMove({ from, to, promotion }) {
   syncBoard();
   renderAll();
   setRetry(false);
-  entry.done = state.lesson ? Promise.resolve() : evaluatePlayerMove(entry, state.token);
+  entry.done = Promise.resolve();
   nextTurn();
-}
-
-async function evaluatePlayerMove(entry, t) {
-  const before = await coachAnalyse(entry.fenBefore, 3, COACH, entry.movesBefore);
-  const after = new Chess(entry.fenAfter);
-  const afterA = after.isGameOver() ? null : await coachAnalyse(entry.fenAfter, 1, AFTER, [...entry.movesBefore, entry.uci]);
-  if (t !== state.token || before.cancelled || (afterA && afterA.cancelled)) return;
-  const result = evaluateMove({ fenBefore: entry.fenBefore, uci: entry.uci, before, after: afterA });
-  if (!result) return;
-  entry.result = result;
-  entry.comment = explainMove({ fenBefore: entry.fenBefore, uci: entry.uci, result, after: afterA });
-  if (afterA && afterA.lines[0] && state.game.fen() === entry.fenAfter) setEval(toWhite(afterA.lines[0], after.turn()));
-  renderMoves();
-  renderAccuracy();
-  const isLast = state.entries.at(-1) === entry;
-  if (isLast) board.setBadge(entry.uci.slice(2, 4), result.cls, CLASSES[result.cls].sym);
-  const bad = ['inaccuracy', 'mistake', 'blunder'].includes(result.cls);
-  if (state.settings.comment || bad) {
-    say({ cls: result.cls, text: entry.comment });
-    setRetry(['mistake', 'blunder'].includes(result.cls) && !state.over);
-  }
 }
 
 async function botTurn() {
@@ -331,6 +272,46 @@ function checkGameOver() {
   return true;
 }
 
+function botGameToRecord(winner, reason) {
+  if (!state.entries.length || state.lesson) return null;
+  const c = new Chess(state.startFen);
+  c.setHeader('Event', 'Shoh bot game');
+  c.setHeader('Site', 'Shoh');
+  c.setHeader('Date', new Date().toISOString().slice(0, 10).replaceAll('-', '.'));
+  c.setHeader('White', state.player === 'w' ? 'Вы' : `Бот «${state.bot.name}»`);
+  c.setHeader('Black', state.player === 'b' ? 'Вы' : `Бот «${state.bot.name}»`);
+  c.setHeader('Result', winner === null ? '1/2-1/2' : winner === 'w' ? '1-0' : '0-1');
+  c.setHeader('Termination', reason);
+  for (const entry of state.entries) c.move(uciToMove(entry.uci));
+  const id = `bot-${Date.now()}-${state.entries.length}`;
+  const result = winner === null ? 'draw' : winner === state.player ? 'win' : 'loss';
+  return {
+    id,
+    source: 'bot',
+    pgn: c.pgn(),
+    white: state.player === 'w' ? 'Вы' : `Бот «${state.bot.name}»`,
+    black: state.player === 'b' ? 'Вы' : `Бот «${state.bot.name}»`,
+    whiteElo: state.player === 'w' ? null : state.bot.elo,
+    blackElo: state.player === 'b' ? null : state.bot.elo,
+    myColor: state.player,
+    result,
+    reason,
+    timeClass: '',
+    timeControl: '',
+    endTime: Math.floor(Date.now() / 1000),
+    rated: false,
+  };
+}
+
+async function queueBotReview(winner, reason) {
+  const game = botGameToRecord(winner, reason);
+  if (!game) return;
+  await db.putGame(game);
+  state.botReviewId = game.id;
+  enqueueReview(game.id);
+  toast('Партия сохранена — полный разбор уже запускается.');
+}
+
 async function finish(winner, reason) {
   state.over = { winner, reason };
   board.setInteractive(null);
@@ -342,6 +323,7 @@ async function finish(winner, reason) {
   const t = state.token;
   await sleep(winner === state.player ? 700 : 500);
   if (t !== state.token || !state.over) return;
+  await queueBotReview(winner, reason);
   showResult();
 }
 
@@ -349,7 +331,6 @@ function resign() {
   if (!state.started || state.over) return;
   state.token++;
   botEngine.cancel();
-  coachEngine.cancel();
   finish(opposite(state.player), 'Вы сдались');
 }
 
@@ -359,7 +340,6 @@ function takeBack() {
   if (state.over && state.over.reason === 'Вы сдались') return;
   state.token++;
   botEngine.cancel();
-  coachEngine.cancel();
   state.botThinking = false;
   state.over = null;
   let undoneUser = false;
@@ -406,34 +386,12 @@ function requestHint() {
     say({ cls: 'hint', label: `Подсказка ${state.hintTier}/3`, text });
     return;
   }
-  if (!state.analysis) {
-    say({ cls: 'hint', label: `Подсказка ${state.hintTier}/3`, text: 'Секунду, смотрю позицию…' });
-    return; // покажем, когда анализ будет готов
-  }
-  showHint();
-}
-
-function showHint() {
-  const a = state.analysis;
-  if (!a || !a.lines.length || a.fen !== state.game.fen()) return;
-  const h = hint(state.game.fen(), a, state.hintTier);
-  board.setMarks('hint-from', h.from ? [h.from] : []);
-  state.hintMove = state.hintTier >= 3 ? { from: h.from, to: h.to } : null;
-  refreshArrows();
-  say({ cls: 'hint', label: `Подсказка ${state.hintTier}/3`, text: h.text });
-}
-
-function showThreat() {
-  const th = state.threat;
-  if (!state.settings.threat || !th) {
-    setWarn(null);
-    board.setMarks('threat', []);
-    refreshArrows();
-    return;
-  }
-  setWarn(th.text);
-  board.setMarks('threat', th.square ? [th.square] : []);
-  refreshArrows();
+  say({
+    cls: 'hint',
+    label: `Подсказка ${state.hintTier}/3`,
+    text: 'Во время партии подсказки отключены: сейчас тренируемся на спокойствии. Полный анализ начнётся после окончания партии.',
+  });
+  return;
 }
 
 function refreshArrows() {
@@ -753,7 +711,9 @@ function showResult() {
   else if (bad === 0) note = 'Ни одной ошибки или зевка — чистая партия.';
   else note = `Ошибок и зевков: ${bad}. Чаще всего их спасает простой вопрос перед ходом: «что бьёт соперник после моего хода?»`;
   if (state.hintsUsed) note += ` Подсказок использовано: ${state.hintsUsed}.`;
+  if (state.botReviewId) note = 'Во время партии движок анализа был отключён. Полный разбор этой партии уже запускается и появится в «Партиях».';
   $('result-note').textContent = note;
+  $('result-review').hidden = !state.botReviewId;
   $('result').returnValue = '';
   $('result').showModal();
 }
@@ -762,6 +722,7 @@ $('result').addEventListener('close', () => {
   const v = $('result').returnValue;
   if (v === 'rematch') startGame();
   else if (v === 'other') openSetup();
+  else if (v === 'review' && state.botReviewId) navigate('review', state.botReviewId);
 });
 
 // ───────────────────────── кнопки ─────────────────────────
@@ -801,7 +762,6 @@ for (const [id, key] of [['tg-top', 'top'], ['tg-threat', 'threat'], ['tg-commen
     state.settings[key] = el.checked;
     store.set(key, el.checked);
     renderTopMoves();
-    showThreat();
   });
 }
 
